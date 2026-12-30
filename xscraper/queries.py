@@ -1,4 +1,4 @@
-"""Budowanie zapytan: warianty hashtagow, transliteracja, snowball."""
+"""Query building: hashtag variants, transliteration, snowball expansion."""
 from __future__ import annotations
 
 import unicodedata
@@ -6,7 +6,7 @@ from collections import Counter
 
 PL = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 
-# Uproszczona transliteracja cyrylicy (ros./ukr.) -> lacinka i z powrotem dla popularnych liter
+# Simplified Cyrillic (Russian/Ukrainian) -> Latin transliteration for common letters
 CYR2LAT = {"а": "a", "б": "b", "в": "v", "г": "g", "ґ": "g", "д": "d", "е": "e", "ё": "e", "є": "ye",
            "ж": "zh", "з": "z", "и": "i", "і": "i", "ї": "yi", "й": "y", "к": "k", "л": "l", "м": "m",
            "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh",
@@ -37,7 +37,7 @@ def tag_variants(tag: str, auto: bool = True) -> list[str]:
         if has_cyrillic(tag):
             out.append(cyr_to_lat(tag))
     seen, res = set(), []
-    for t in out:  # hashtagi na X nie rozrozniaja wielkosci liter
+    for t in out:  # hashtags on X are case-insensitive
         if t.lower() not in seen:
             seen.add(t.lower())
             res.append(t)
@@ -45,7 +45,7 @@ def tag_variants(tag: str, auto: bool = True) -> list[str]:
 
 
 def job_queries(job: dict) -> list[tuple[str, str]]:
-    """Zwraca liste (etykieta_strategii, zapytanie_bazowe) dla wyszukiwania."""
+    """Return a list of (strategy_label, base_query) pairs for search."""
     lang = f" lang:{job['lang']}" if job.get("lang") else ""
     extra = f" {job['extra']}" if job.get("extra") else ""
     t = job["type"]
@@ -64,7 +64,7 @@ def job_queries(job: dict) -> list[tuple[str, str]]:
     if t == "user":
         rep = "" if job.get("include_replies", True) else " -filter:replies"
         return [(f"search:from", f"from:{job['login'].lstrip('@')}{rep}{lang}{extra}")]
-    raise ValueError(f"Nieznany typ zadania: {t}")
+    raise ValueError(f"Unknown job type: {t}")
 
 
 def snowball(tweets, known: list[str], top: int = 50) -> list[dict]:

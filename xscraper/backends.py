@@ -1,7 +1,7 @@
-"""Wymienne backendy pobierania. Collector zna tylko interfejs Backend.
+"""Swappable collection backends. The Collector only knows the Backend interface.
 
-Kazda metoda strumieniujaca zwraca async generator par (raw_payload | None, [obiekty]),
-gdzie obiekty to slowniki w formacie twscrape (Tweet.dict() / User.dict()).
+Every streaming method returns an async generator of (raw_payload | None, [objects]) pairs,
+where objects are dicts in twscrape format (Tweet.dict() / User.dict()).
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class Backend:
         yield
 
     async def tweets_by_ids(self, ids: list[int]) -> tuple:
-        """Zwraca (raw, {id: dict|None})."""
+        """Return (raw, {id: dict|None})."""
         raise NotImplementedError
 
     async def health(self) -> dict:
@@ -123,13 +123,13 @@ class TwscrapeBackend(Backend):
 
 
 class ScweetBackend(Backend):
-    """Zapasowy backend (https://github.com/Altimis/Scweet). Szkielet do uzupelnienia,
-    gdy twscrape przestanie dzialac: zaimplementuj te same metody, zwracajac slowniki
-    w formacie twscrape (pola: id, date, user{id,username,...}, rawContent, ...)."""
+    """Fallback backend (https://github.com/Altimis/Scweet). A skeleton to complete
+    if twscrape stops working: implement the same methods, returning dicts
+    in twscrape format (fields: id, date, user{id,username,...}, rawContent, ...)."""
     name = "scweet"
 
     def __init__(self, *a, **k):
-        raise NotImplementedError("Backend Scweet nie jest jeszcze zaimplementowany - zob. backends.py")
+        raise NotImplementedError("The Scweet backend is not implemented yet - see backends.py")
 
 
 def make_backend(cfg: dict) -> Backend:
@@ -138,4 +138,4 @@ def make_backend(cfg: dict) -> Backend:
         return TwscrapeBackend(cfg["_accounts_db"], cfg.get("proxy"))
     if name == "scweet":
         return ScweetBackend(cfg)
-    raise ValueError(f"Nieznany backend: {name}")
+    raise ValueError(f"Unknown backend: {name}")

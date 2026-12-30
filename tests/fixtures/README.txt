@@ -1,1 +1,2 @@
-Skopiuj tu plik z data/<projekt>/raw/*.jsonl.gz, aby test wykrywal zmiany formatu X.
+Copy a file from data/<project>/raw/*.jsonl.gz here so the tests can detect X format changes.
+Such files contain real data - they are git-ignored and must not be committed.

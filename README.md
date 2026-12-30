@@ -1,99 +1,99 @@
 # x-scraper
 
-Narzędzie do budowy **udokumentowanych, odtwarzalnych korpusów badawczych** z serwisu X (dawniej Twitter) bez dostępu do oficjalnego API. Powstało z myślą o badaniach nad dezinformacją, komunikacją polityczną i skoordynowanymi kampaniami w mediach społecznościowych.
+A toolkit for building **documented, reproducible research corpora** from X (formerly Twitter) without access to the official API. It is designed for research on disinformation, political communication and coordinated campaigns on social media.
 
-## Na czym się opiera
+## Built on
 
-x-scraper jest **rozwinięciem istniejącego narzędzia [twscrape](https://github.com/vladkens/twscrape)** autorstwa [vladkens](https://github.com/vladkens), udostępnionego na licencji MIT. Za komunikację z X odpowiada twscrape, czyli zapytania do wewnętrznych punktów końcowych GraphQL, zarządzanie pulą kont i obsługę limitów. x-scraper dodaje warstwę badawczą:
+x-scraper is **an extension of the existing tool [twscrape](https://github.com/vladkens/twscrape)** by [vladkens](https://github.com/vladkens), released under the MIT license. twscrape handles communication with X: requests to internal GraphQL endpoints, the account pool and rate limits. x-scraper adds a research layer on top:
 
-- **konfigurację projektu w YAML:** wiele zadań (konta, hashtagi, zapytania), uruchamianych jednym poleceniem,
-- **adaptacyjne okna czasowe:** okno, które zwróciło za dużo wyników, dzieli się rekurencyjnie, a okna z możliwą utratą danych są jawnie oznaczane,
-- **kilka strategii zbierania naraz:** wyszukiwanie, oś czasu, oś czasu z odpowiedziami, oraz **raport pokrycia** z oceną nakładania się strategii i wykresem luk,
-- **warianty zapytań:** pisownia bez diakrytyków, transliteracja cyrylicy, propozycje powiązanych hashtagów metodą kuli śnieżnej,
-- **kontekst rozmów:** odpowiedzi, cytaty, konta podające dalej, sieci interakcji,
-- **historię metadanych kont** oraz **ponowne odczyty wpisów** (24 h / 7 d / 30 d), które pokazują dynamikę zasięgu oraz usunięcia wpisów i zawieszenia kont,
-- **pracę z linkami i mediami:** rozwijanie skrótów, domeny, lista źródeł o niskiej wiarygodności, Wayback Machine, perceptual hash obrazów, Community Notes,
-- **wskaźniki skoordynowanych zachowań (CIB):** prawie identyczne treści, wspólne podawanie dalej, synchroniczna aktywność, daty założenia kont,
-- **analizę tekstu:** normalizacja, detekcja języka, embeddingi wielojęzyczne, BERTopic, eksport sieci do Gephi,
-- **odtwarzalność:** manifest zapytań, surowe odpowiedzi, wersjonowanie zbiorów z sumami SHA-256,
-- **etykę i ochronę danych:** pseudonimizacja HMAC, retencja danych surowych, dehydratacja (udostępnianie wyłącznie ID).
+- **YAML project configuration:** multiple jobs (accounts, hashtags, queries) run with a single command,
+- **adaptive time windows:** a window returning too many results is split recursively, and windows with possible data loss are explicitly flagged,
+- **multiple collection strategies at once:** search, timeline, timeline with replies, plus a **coverage report** with strategy-overlap estimates and a gap chart,
+- **query variants:** spelling without diacritics, Cyrillic transliteration, snowball suggestions of related hashtags,
+- **conversation context:** replies, quotes, retweeters and interaction networks,
+- **account metadata history** and **post re-reads** (24 h / 7 d / 30 d), which capture reach dynamics, post deletions and account suspensions,
+- **links and media:** short-link expansion, domains, a low-credibility source list, the Wayback Machine, perceptual image hashing and Community Notes,
+- **coordinated inauthentic behaviour (CIB) indicators:** near-duplicate content, co-retweeting, synchronised activity and account creation dates,
+- **text analysis:** normalisation, language detection, multilingual embeddings, BERTopic and network export to Gephi,
+- **reproducibility:** query manifest, raw responses and dataset versioning with SHA-256 checksums,
+- **ethics and data protection:** HMAC pseudonymisation, raw-data retention and dehydration (sharing IDs only).
 
-Wszystkie dane są zapisywane w plikach **JSONL** (append-only), a surowe odpowiedzi w JSONL.gz. Zebrane dane da się otworzyć bez specjalnego oprogramowania i łatwo wczytać w Pythonie lub R.
+All data is stored in **JSONL** files (append-only), and raw responses in JSONL.gz. The collected data needs no special software to open and loads easily in Python or R.
 
-## Wymagania
+## Requirements
 
 - Python ≥ 3.10
-- Co najmniej jedno **pomocnicze konto X**. twscrape działa w imieniu zalogowanych użytkowników, a konto może zostać zablokowane, dlatego nie używaj konta prywatnego.
+- At least one **secondary X account**. twscrape acts on behalf of logged-in users and the account may be suspended, so do not use your personal account.
 
-## Instalacja
+## Installation
 
 ```bash
 git clone https://github.com/gfxmz/x-scraper.git
 cd x-scraper
 python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1   |   Linux/macOS: source .venv/bin/activate
-pip install -e ".[dev]"                 # rdzeń + testy
-pip install -e ".[media,analysis]"      # opcjonalnie: obrazy, CIB, tematy
+pip install -e ".[dev]"                 # core + tests
+pip install -e ".[media,analysis]"      # optional: images, CIB, topics
 pytest -q
 ```
 
-## Szybki start
+## Quick start
 
 ```bash
 cp project.example.yaml project.yaml    # Windows: Copy-Item project.example.yaml project.yaml
 
-# 1. konto pomocnicze: ciasteczka auth_token i ct0 (x.com -> DevTools -> Application -> Cookies)
-x-scraper add-account --username konto1 --cookies "auth_token=XXX; ct0=YYY"
+# 1. secondary account: auth_token and ct0 cookies (x.com -> DevTools -> Application -> Cookies)
+x-scraper add-account --username account1 --cookies "auth_token=XXX; ct0=YYY"
 x-scraper health
 
-# 2. zbieranie (można przerwać i wznowić tym samym poleceniem)
+# 2. collection (can be interrupted and resumed with the same command)
 x-scraper run
-x-scraper run --job prezydent_kprp --no-context
+x-scraper run --job president_official --no-context
 
-# 3. kontrola jakości
+# 3. quality control
 x-scraper coverage          # coverage_report.md + coverage_timeline.png
-x-scraper snowball          # propozycje powiązanych hashtagów
+x-scraper snowball          # related hashtag suggestions
 ```
 
-Domyślnie używany jest plik `project.yaml`, a inny wskażesz opcją `-c`. Zamiast `x-scraper` możesz też uruchamiać `python -m xscraper`.
+`project.yaml` is used by default; point to another file with `-c`. You can also run `python -m xscraper` instead of `x-scraper`.
 
-## Wszystkie polecenia
+## All commands
 
-| Polecenie | Działanie |
+| Command | Action |
 |---|---|
-| `add-account`, `health` | dodanie konta z ciasteczek, stan puli kont |
-| `run [--job N] [--no-context]` | zbieranie zadań z YAML |
-| `snapshot` | ponowne odczyty wpisów: metryki, dostępność, status autora |
-| `links` | rozwijanie skrótów, domeny, lista niskiej wiarygodności, Wayback |
-| `media` | pobranie obrazów, perceptual hash, klastry powtórzeń |
-| `notes TSV [--status-tsv]` | dołączenie publicznych danych Community Notes |
-| `analyze text\|cib\|topics\|all` | normalizacja i język, wskaźniki CIB, embeddingi + BERTopic |
-| `network [--pseudonymize]` | sieci reply/quote/retweet/mention w GEXF i GraphML |
-| `coverage`, `snowball` | raport pokrycia, kandydaci hashtagów |
-| `export [--pseudonymize]` | CSV (UTF-8 z BOM) i wcięty JSON |
-| `dehydrate` | `tweet_ids.txt` do udostępnienia |
-| `freeze [--label]` | zamrożenie wersji zbioru z `SHA256SUMS` |
-| `purge-raw [--days]` | usunięcie surowych odpowiedzi po okresie retencji |
-| `config` | efektywna konfiguracja |
+| `add-account`, `health` | add an account from cookies, account pool status |
+| `run [--job N] [--no-context]` | collect the jobs defined in YAML |
+| `snapshot` | re-read posts: metrics, availability, author status |
+| `links` | expand short links, domains, low-credibility list, Wayback |
+| `media` | download images, perceptual hash, repetition clusters |
+| `notes TSV [--status-tsv]` | join public Community Notes data |
+| `analyze text\|cib\|topics\|all` | normalisation and language, CIB indicators, embeddings + BERTopic |
+| `network [--pseudonymize]` | reply/quote/retweet/mention networks in GEXF and GraphML |
+| `coverage`, `snowball` | coverage report, hashtag candidates |
+| `export [--pseudonymize]` | CSV (UTF-8 with BOM) and indented JSON |
+| `dehydrate` | `tweet_ids.txt` for sharing |
+| `freeze [--label]` | freeze a dataset version with `SHA256SUMS` |
+| `purge-raw [--days]` | delete raw responses after the retention period |
+| `config` | show the effective configuration |
 
-## Struktura danych (`data/<projekt>/`)
+## Data layout (`data/<project>/`)
 
-| Plik | Zawartość |
+| File | Contents |
 |---|---|
-| `tweets.jsonl` | unikalne wpisy |
-| `provenance.jsonl` | każde trafienie wpisu: zadanie, strategia, zapytanie |
-| `users.jsonl` | obserwacje kont w czasie (≤ 1 dziennie na konto) |
-| `edges.jsonl` | relacje reply / quote / retweet / mention |
-| `media.jsonl`, `links.jsonl` | media i linki |
-| `manifest.jsonl` | dziennik uruchomień, okien, błędów i wersji oprogramowania |
-| `snapshots.jsonl` | ponowne odczyty |
-| `raw/*.jsonl.gz` | surowe odpowiedzi X |
-| `state.json` | stan wznawiania |
-| `frozen/` | zamrożone wersje zbioru |
+| `tweets.jsonl` | unique posts |
+| `provenance.jsonl` | every hit of a post: job, strategy, query |
+| `users.jsonl` | account observations over time (≤ 1 per account per day) |
+| `edges.jsonl` | reply / quote / retweet / mention relations |
+| `media.jsonl`, `links.jsonl` | media and links |
+| `manifest.jsonl` | log of runs, windows, errors and software versions |
+| `snapshots.jsonl` | post re-reads |
+| `raw/*.jsonl.gz` | raw X responses |
+| `state.json` | resume state |
+| `frozen/` | frozen dataset versions |
 
-## Praca ciągła
+## Continuous collection
 
-Windows (Harmonogram zadań):
+Windows (Task Scheduler):
 
 ```powershell
 $py = (Resolve-Path .\.venv\Scripts\python.exe).Path; $dir = (Get-Location).Path
@@ -101,44 +101,44 @@ schtasks /Create /SC HOURLY /MO 6 /TN "x-scraper-run" /TR "cmd /c cd /d $dir && 
 schtasks /Create /SC DAILY /ST 04:00 /TN "x-scraper-snapshot" /TR "cmd /c cd /d $dir && `"$py`" -m xscraper snapshot"
 ```
 
-Linux (cron): `0 */6 * * * cd /ścieżka/x-scraper && .venv/bin/x-scraper run`
+Linux (cron): `0 */6 * * * cd /path/to/x-scraper && .venv/bin/x-scraper run`
 
-Plik `.lock` blokuje równoległe uruchomienia na jednym projekcie. Ustaw `until: null` w zadaniu, aby monitorować na bieżąco.
+A `.lock` file prevents concurrent runs on the same project. Set `until: null` in a job for ongoing monitoring.
 
-## Architektura
+## Architecture
 
 ```
 xscraper/
-├── cli.py         polecenia
-├── collector.py   adaptacyjne okna, strategie, kontekst, manifest
-├── backends.py    interfejs Backend: twscrape (domyślny) + szkielet zapasowy
-├── queries.py     warianty zapytań, snowball
-├── pacing.py      tempo pracy, zdrowie kont, powiadomienia webhook
-├── normalize.py   podział rekordu na wpisy, konta, relacje, media, linki
-├── store.py       magazyn JSONL
-├── enrich.py      snapshoty, linki, media, Community Notes
-├── analysis.py    tekst, CIB, tematy
-└── reports.py     pokrycie, sieci, eksport, pseudonimizacja, freeze, retencja
+├── cli.py         commands
+├── collector.py   adaptive windows, strategies, context, manifest
+├── backends.py    Backend interface: twscrape (default) + fallback skeleton
+├── queries.py     query variants, snowball
+├── pacing.py      pacing, account health, webhook notifications
+├── normalize.py   splitting records into posts, accounts, relations, media, links
+├── store.py       JSONL store
+├── enrich.py      snapshots, links, media, Community Notes
+├── analysis.py    text, CIB, topics
+└── reports.py     coverage, networks, export, pseudonymisation, freeze, retention
 ```
 
-Gdy twscrape przestanie działać po zmianach w X, zaimplementuj nową klasę dziedziczącą po `Backend` i ustaw `backend:` w YAML. Aby wykrywać zmiany formatu odpowiedzi, skopiuj plik `raw/*.jsonl.gz` do `tests/fixtures/`, a `pytest` sprawdzi, czy parser nadal odczytuje wpisy.
+If twscrape stops working after changes on X, implement a new class inheriting from `Backend` and set `backend:` in the YAML. To detect response-format changes, copy a `raw/*.jsonl.gz` file to `tests/fixtures/`, and `pytest` will check whether the parser still reads posts.
 
-## Metodologia, ograniczenia, etyka
+## Methodology, limitations, ethics
 
-[docs/METODOLOGIA.md](docs/METODOLOGIA.md) zawiera:
-- opis procedury do rozdziału metodologicznego,
-- znane ograniczenia, np. niekompletność indeksu wyszukiwania X i limit osi czasu,
-- operacjonalizację wskaźników CIB,
-- kwestie RODO i art. 40 DSA,
-- szablon planu zarządzania danymi.
+[docs/METHODOLOGY.md](docs/METHODOLOGY.md) contains:
+- a procedure description for a methods section,
+- known limitations, such as the incompleteness of the X search index and the timeline cap,
+- the operationalisation of the CIB indicators,
+- GDPR and DSA Article 40 considerations,
+- a data management plan template.
 
-**Ważne:** regulamin X ogranicza automatyczne pobieranie danych. Narzędzie jest przeznaczone do niekomercyjnych badań naukowych prowadzonych w interesie publicznym. Użytkownik odpowiada za zgodność z prawem, regulaminem serwisu i wymogami komisji etycznej. Nie umieszczaj w repozytorium zebranych danych, pliku `accounts.db` ani ciasteczek.
+**Important:** the X Terms of Service restrict automated data collection. This tool is intended for non-commercial scientific research in the public interest. You are responsible for compliance with the law, the platform's terms and your ethics committee's requirements. Never commit collected data, `accounts.db` or cookies to the repository.
 
-## Podziękowania
+## Acknowledgements
 
-- [twscrape](https://github.com/vladkens/twscrape) (MIT): rdzeń komunikacji z X, na którym opiera się to narzędzie.
+- [twscrape](https://github.com/vladkens/twscrape) (MIT): the core X communication layer this tool builds on.
 - [BERTopic](https://github.com/MaartenGr/BERTopic), [sentence-transformers](https://github.com/UKPLab/sentence-transformers), [datasketch](https://github.com/ekzhu/datasketch), [NetworkX](https://github.com/networkx/networkx), [Lingua](https://github.com/pemistahl/lingua-py), [ImageHash](https://github.com/JohannesBuchner/imagehash).
 
-## Licencja
+## License
 
-MIT, zob. [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

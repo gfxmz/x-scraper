@@ -1,4 +1,4 @@
-"""Testy offline (bez sieci). Uruchom: python -m pytest -q"""
+"""Offline tests (no network). Run: python -m pytest -q"""
 import asyncio
 import gzip
 import json
@@ -20,7 +20,7 @@ from xscraper.store import Store
 FIX = Path(__file__).parent / "fixtures"
 
 
-def mk_tweet(i, dt, uid=1, uname="a", text="tekst", **kw):
+def mk_tweet(i, dt, uid=1, uname="a", text="text", **kw):
     return {"id": i, "date": dt, "user": {"id": uid, "username": uname, "displayname": uname,
                                          "created": datetime(2020, 1, 1, tzinfo=timezone.utc), "followersCount": 5},
             "rawContent": text, "lang": "pl", "hashtags": kw.get("hashtags", []),
@@ -31,7 +31,7 @@ def mk_tweet(i, dt, uid=1, uname="a", text="tekst", **kw):
 
 
 class FakeBackend(Backend):
-    """Symuluje X: 'gesty' przedzial ma wiecej wpisow niz limit okna."""
+    """Simulates X: a 'dense' interval has more posts than the window cap."""
     name = "fake"
 
     def __init__(self, tweets):
@@ -87,19 +87,19 @@ def test_split_edges_and_embedded():
 
 def test_adaptive_split_and_resume(cfg):
     base = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    # dzien 1: 200 wpisow w 12 godzinach (gesto), dzien 2: 10 wpisow
+    # day 1: 200 posts within 12 hours (dense), day 2: 10 posts
     tweets = [mk_tweet(i, base + timedelta(seconds=216 * i)) for i in range(200)]
     tweets += [mk_tweet(1000 + i, base + timedelta(days=1, hours=i)) for i in range(10)]
     fb = FakeBackend(tweets)
     store = Store(cfg["_data_dir"])
     asyncio.run(Collector(cfg, fb, store).run())
     store2 = Store(cfg["_data_dir"])
-    assert len(store2.tweet_ids) == 210, "adaptacyjny podzial powinien odzyskac wszystkie wpisy"
+    assert len(store2.tweet_ids) == 210, "adaptive splitting should recover all posts"
     wins = [r for r in store2.iter("manifest") if r.get("event") == "window"]
     assert any(w["status"] == "split" for w in wins)
     n_before = len(fb.queries)
     asyncio.run(Collector(cfg, fb, store2).run())
-    assert len(fb.queries) == n_before, "zamkniete okna nie powinny byc powtarzane"
+    assert len(fb.queries) == n_before, "closed windows must not be repeated"
 
 
 def test_saturation_flagged(cfg):
@@ -108,13 +108,13 @@ def test_saturation_flagged(cfg):
     store = Store(cfg["_data_dir"])
     asyncio.run(Collector(cfg, fb, store).run())
     wins = [r for r in Store(cfg["_data_dir"]).iter("manifest") if r.get("event") == "window"]
-    assert any(w["status"] == "saturated" for w in wins), "utrata danych musi byc jawnie oznaczona"
+    assert any(w["status"] == "saturated" for w in wins), "data loss must be explicitly flagged"
 
 
 def test_reports_and_pseudo(cfg, monkeypatch):
     base = datetime(2026, 1, 1, tzinfo=timezone.utc)
     fb = FakeBackend([mk_tweet(i, base + timedelta(hours=i), uid=i % 3 + 1, uname=f"u{i % 3}",
-                               text=f"@u1 wpis {i}") for i in range(20)])
+                               text=f"@u1 post {i}") for i in range(20)])
     store = Store(cfg["_data_dir"])
     asyncio.run(Collector(cfg, fb, store).run())
     store = Store(cfg["_data_dir"])
@@ -135,7 +135,7 @@ def test_pseudonymizer_public(cfg):
     os.environ["XC_SALT"] = "s"
     ps = Pseudonymizer(cfg, {5: {"username": "prezydentpl"}}, enabled=True)
     assert ps.uid(5) == 5 and ps.uid(7).startswith("u_")
-    assert ps.text("@prezydentpl i @kowalski").startswith("@prezydentpl i @u_")
+    assert ps.text("@prezydentpl and @kowalski").startswith("@prezydentpl and @u_")
 
 
 def test_normalize_text():
@@ -143,11 +143,11 @@ def test_normalize_text():
 
 
 def test_raw_fixture_parses():
-    """Wrzuc prawdziwa surowa odpowiedz X do tests/fixtures/*.json.gz (z katalogu raw/),
-    aby wykryc zmiane formatu po aktualizacji twscrape/X."""
+    """Drop a real raw X response into tests/fixtures/*.jsonl.gz (from the raw/ directory)
+    to detect format changes after twscrape/X updates."""
     files = list(FIX.glob("*.jsonl.gz"))
     if not files:
-        pytest.skip("brak zapisanych odpowiedzi w tests/fixtures")
+        pytest.skip("no saved responses in tests/fixtures")
     from twscrape import models as M
     n = 0
     for f in files:
@@ -155,8 +155,8 @@ def test_raw_fixture_parses():
             for line in fh:
                 rec = json.loads(line)
                 if rec.get("_kind") in ("search", "timeline", "replies", "quotes"):
-                    class R:  # minimalny odpowiednik odpowiedzi HTTP
+                    class R:  # minimal stand-in for an HTTP response
                         def json(self, _p=rec["payload"]):
                             return _p
                     n += len(list(M.parse_tweets(R())))
-    assert n > 0, "parser nie odczytal zadnego wpisu - prawdopodobnie zmienil sie format X"
+    assert n > 0, "the parser read no posts - the X format has probably changed"

@@ -1,5 +1,5 @@
-"""Raport pokrycia, wykres luk, eksport sieci, eksport danych, pseudonimizacja,
-dehydratacja, zamrazanie wersji i retencja surowych danych."""
+"""Coverage report, gap chart, network export, data export, pseudonymisation,
+dehydration, version freezing and raw-data retention."""
 from __future__ import annotations
 
 import csv
@@ -29,34 +29,34 @@ def coverage(cfg, store: Store, plot: bool = True):
         prov[(r["job"], r["via"])].add(int(r["id"]))
     wins = [r for r in store.iter("manifest") if r.get("event") == "window"]
     errors = [r for r in store.iter("manifest") if r.get("event") == "error"]
-    lines = [f"# Raport pokrycia - {cfg['project']['name']}", "", f"Wygenerowano: {now_iso()}  ",
-             f"Wpisy unikalne: {len(store.tweet_ids)}  ", f"Bledy w manifeście: {len(errors)}", ""]
+    lines = [f"# Coverage report - {cfg['project']['name']}", "", f"Generated: {now_iso()}  ",
+             f"Unique posts: {len(store.tweet_ids)}  ", f"Errors in manifest: {len(errors)}", ""]
     for job in {j for j, _ in prov}:
         vias = sorted(v for j, v in prov if j == job)
-        lines += [f"## Zadanie `{job}`", "", "| Strategia | Wpisy | Unikalne tylko w tej strategii |", "|---|---|---|"]
+        lines += [f"## Job `{job}`", "", "| Strategy | Posts | Unique to this strategy |", "|---|---|---|"]
         for v in vias:
             others = set().union(*(prov[(job, o)] for o in vias if o != v)) if len(vias) > 1 else set()
             lines.append(f"| {v} | {len(prov[(job, v)])} | {len(prov[(job, v)] - others)} |")
         main = [v for v in vias if "embedded" not in v and not v.startswith("context")]
         if len(main) > 1:
-            lines += ["", "Nakladanie sie strategii glownych (Jaccard):", ""]
+            lines += ["", "Overlap between main strategies (Jaccard):", ""]
             for i, a in enumerate(main):
                 for b in main[i + 1:]:
                     A, B = prov[(job, a)], prov[(job, b)]
-                    lines.append(f"- {a} vs {b}: wspolne {len(A & B)}, Jaccard {len(A & B) / max(1, len(A | B)):.2f}")
+                    lines.append(f"- {a} vs {b}: shared {len(A & B)}, Jaccard {len(A & B) / max(1, len(A | B)):.2f}")
         jw = [w for w in wins if w["job"] == job]
         st = Counter(w["status"] for w in jw)
         empty = [w for w in jw if w["fetched"] == 0]
-        lines += ["", f"Okna: {len(jw)} (ok {st['ok']}, podzielone {st['split']}, "
-                  f"nasycone przy minimalnym rozmiarze {st['saturated']}, puste {len(empty)})", ""]
+        lines += ["", f"Windows: {len(jw)} (ok {st['ok']}, split {st['split']}, "
+                  f"saturated at minimum size {st['saturated']}, empty {len(empty)})", ""]
         if st["saturated"]:
-            lines.append("**Uwaga:** okna nasycone mogly utracic dane - zmniejsz `min_window_minutes` lub zwieksz `window_cap`.")
+            lines.append("**Warning:** saturated windows may have lost data - decrease `min_window_minutes` or increase `window_cap`.")
         lines.append("")
     if errors:
-        lines += ["## Ostatnie bledy", ""] + [f"- {e['ts']} {e.get('label')}: {e.get('error')[:160]}" for e in errors[-15:]]
+        lines += ["## Recent errors", ""] + [f"- {e['ts']} {e.get('label')}: {e.get('error')[:160]}" for e in errors[-15:]]
     p = store.root / "coverage_report.md"
     p.write_text("\n".join(lines), encoding="utf-8")
-    log.info("Raport -> %s", p)
+    log.info("Report -> %s", p)
     if plot:
         _plot(cfg, store, wins)
 
@@ -67,7 +67,7 @@ def _plot(cfg, store: Store, wins):
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
-        log.warning("Brak matplotlib - pomijam wykres")
+        log.warning("matplotlib not installed - skipping chart")
         return
     plt.rcParams["font.family"] = "Arial"
     by_job = defaultdict(Counter)
@@ -93,12 +93,12 @@ def _plot(cfg, store: Store, wins):
                 ax.axvline(x, color="0.75", lw=0.6, zorder=0)
             elif w["status"] == "saturated":
                 ax.axvline(x, color="0.0", lw=1.2, ls="--")
-        ax.set_title(f"{job}: wpisy dziennie (jasne linie: puste okna, przerywane: okna nasycone)", fontsize=9)
+        ax.set_title(f"{job}: posts per day (light lines: empty windows, dashed: saturated windows)", fontsize=9)
         ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     out = store.root / "coverage_timeline.png"
     fig.savefig(out, dpi=200)
-    log.info("Wykres -> %s", out)
+    log.info("Chart -> %s", out)
 
 
 # ================================================================ snowball
@@ -111,9 +111,9 @@ def run_snowball(cfg, store: Store):
         cand = snowball(tw, list(job.get("tags") or []) + list(job.get("related") or []))
         p = store.root / f"snowball_{job['name']}.json"
         p.write_text(json.dumps({"job": job["name"], "generated": now_iso(),
-                                 "instruction": "Zatwierdzone hashtagi dopisz recznie do 'related' w YAML.",
+                                 "instruction": "Add approved hashtags manually to 'related' in the YAML.",
                                  "candidates": cand}, indent=2, ensure_ascii=False), encoding="utf-8")
-        log.info("Snowball %s: %d kandydatow -> %s", job["name"], len(cand), p)
+        log.info("Snowball %s: %d candidates -> %s", job["name"], len(cand), p)
 
 
 # ================================================================ pseudonymization
@@ -125,8 +125,8 @@ class Pseudonymizer:
         self.public_names = pub
         salt = os.environ.get(cfg["privacy"]["salt_env"]) if enabled else ""
         if enabled and not salt:
-            raise SystemExit(f"Ustaw tajna sol w zmiennej srodowiskowej {cfg['privacy']['salt_env']} "
-                             "(np. $env:XC_SALT = '<losowy ciag>'). Przechowuj ja oddzielnie od danych.")
+            raise SystemExit(f"Set a secret salt in the environment variable {cfg['privacy']['salt_env']} "
+                             "(e.g. $env:XC_SALT = '<random string>' or export XC_SALT=...). Store it separately from the data.")
         self.salt = (salt or "").encode()
 
     def h(self, x) -> str:
@@ -210,7 +210,7 @@ def export(cfg, store: Store, pseudonymize: bool, fmt: list[str]):
             w.writerows(rows)
     if "json" in fmt:
         (outdir / "tweets.json").write_text(json.dumps(full, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-    log.info("Eksport %d wpisow -> %s", len(rows), outdir)
+    log.info("Exported %d posts -> %s", len(rows), outdir)
 
 
 # ================================================================ network
@@ -218,7 +218,7 @@ def network(cfg, store: Store, pseudonymize: bool):
     try:
         import networkx as nx
     except ImportError:
-        raise SystemExit("Zainstaluj: pip install networkx")
+        raise SystemExit("Install: pip install networkx")
     users = store.latest_users()
     ps = Pseudonymizer(cfg, users, pseudonymize)
     agg = defaultdict(Counter)
@@ -248,7 +248,7 @@ def network(cfg, store: Store, pseudonymize: bool):
             allg.add_edge(str(ps.uid(s)), str(ps.uid(d)), weight=prev + w)
         nx.write_gexf(g, outdir / f"{typ}.gexf")
         nx.write_graphml(g, outdir / f"{typ}.graphml")
-        log.info("Siec %s: %d wezlow, %d krawedzi", typ, g.number_of_nodes(), g.number_of_edges())
+        log.info("Network %s: %d nodes, %d edges", typ, g.number_of_nodes(), g.number_of_edges())
     nx.write_gexf(allg, outdir / "all.gexf")
     nx.write_graphml(allg, outdir / "all.graphml")
 
@@ -257,7 +257,7 @@ def network(cfg, store: Store, pseudonymize: bool):
 def dehydrate(store: Store):
     p = store.root / "tweet_ids.txt"
     p.write_text("\n".join(str(i) for i in sorted(store.tweet_ids)) + "\n", encoding="utf-8")
-    log.info("Dehydratacja: %d ID -> %s (tylko ten plik udostepniaj publicznie)", len(store.tweet_ids), p)
+    log.info("Dehydration: %d IDs -> %s (share only this file publicly)", len(store.tweet_ids), p)
 
 
 def sha256(p: Path) -> str:
@@ -281,7 +281,7 @@ def freeze(cfg, store: Store, label: str | None):
     (dest / "FREEZE.json").write_text(json.dumps({
         "frozen_at": now_iso(), "label": label, "xscraper": __version__, "n_tweets": len(store.tweet_ids),
         "config_sha256": cfg["_config_sha256"]}, indent=2), encoding="utf-8")
-    log.info("Zamrozono wersje -> %s", dest)
+    log.info("Version frozen -> %s", dest)
 
 
 def purge_raw(cfg, store: Store, days: int | None):
@@ -298,4 +298,4 @@ def purge_raw(cfg, store: Store, days: int | None):
             n += 1
     store.append("manifest", {"event": "purge_raw", "ts": now_iso(), "older_than_days": days, "files_removed": n})
     store.close()
-    log.info("Usunieto %d plikow surowych starszych niz %d dni", n, days)
+    log.info("Deleted %d raw files older than %d days", n, days)

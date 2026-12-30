@@ -1,4 +1,4 @@
-# Dane badawcze i sekrety - NIGDY do repozytorium
+# Research data and secrets - NEVER commit
 data/
 accounts.db
 accounts.db-*
@@ -18,7 +18,7 @@ dist/
 venv/
 .pytest_cache/
 
-# System / edytory
+# OS / editors
 .DS_Store
 Thumbs.db
 .vscode/

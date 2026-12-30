@@ -1,4 +1,4 @@
-"""Tempo pracy przypominajace czlowieka, zdrowie kont i powiadomienia."""
+"""Human-like pacing, account health checks and notifications."""
 from __future__ import annotations
 
 import asyncio
@@ -28,7 +28,7 @@ class Pacer:
         if now.hour >= end:
             nxt += timedelta(days=1)
         secs = (nxt - now).total_seconds() + random.uniform(0, 900)
-        log.info("Poza godzinami aktywnosci %s - czekam %.0f min", ah, secs / 60)
+        log.info("Outside active hours %s - waiting %.0f min", ah, secs / 60)
         await asyncio.sleep(secs)
 
     async def step(self):
@@ -38,14 +38,14 @@ class Pacer:
         if every and self.n % every == 0:
             lo, hi = self.c["long_break_seconds"]
             s = random.uniform(lo, hi)
-            log.info("Dluzsza przerwa %.0f s", s)
+            log.info("Long break %.0f s", s)
             await asyncio.sleep(s)
         else:
             await asyncio.sleep(random.uniform(self.c["pause_min"], self.c["pause_max"]))
 
 
 def notify(cfg: dict, title: str, msg: str):
-    """Powiadomienie: log + opcjonalny webhook (ntfy.sh, Discord, Slack, Mattermost)."""
+    """Notification: log + optional webhook (ntfy.sh, Discord, Slack, Mattermost)."""
     log.warning("%s: %s", title, msg)
     url = (cfg.get("notify") or {}).get("webhook")
     if not url:
@@ -57,8 +57,8 @@ def notify(cfg: dict, title: str, msg: str):
             body = json.dumps({"content": f"**{title}** {msg}", "text": f"{title}: {msg}"}).encode()
             req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=10)
-    except Exception as e:  # powiadomienie nie moze zatrzymac zbierania
-        log.error("Nie udalo sie wyslac powiadomienia: %s", e)
+    except Exception as e:  # a notification must never stop collection
+        log.error("Failed to send notification: %s", e)
 
 
 class HealthError(RuntimeError):
@@ -68,9 +68,9 @@ class HealthError(RuntimeError):
 async def check_health(backend, cfg: dict) -> dict:
     h = await backend.health()
     if h["active"] == 0:
-        notify(cfg, "xscraper: brak kont",
-               f"Brak aktywnych kont (ograniczonych/read-only: {h['restricted']}). Zbieranie wstrzymane.")
-        raise HealthError("Brak aktywnych kont")
+        notify(cfg, "x-scraper: no accounts",
+               f"No active accounts (restricted/read-only: {h['restricted']}). Collection paused.")
+        raise HealthError("No active accounts")
     if h["restricted"]:
-        notify(cfg, "xscraper: konto ograniczone", f"{h['restricted']} kont w trybie ograniczonym")
+        notify(cfg, "x-scraper: account restricted", f"{h['restricted']} account(s) in restricted mode")
     return h

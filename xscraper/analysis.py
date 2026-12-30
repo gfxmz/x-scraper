@@ -1,7 +1,7 @@
-"""Warstwa analityczna (oddzielona od zbierania): tekst, jezyk, wskazniki CIB, tematy.
+"""Analysis layer (separate from collection): text, language, CIB indicators, topics.
 
-Wyniki to wskazniki do dalszej weryfikacji jakosciowej, a nie rozstrzygniecia
-o nieautentycznosci - zob. docs/METODOLOGIA.md.
+Outputs are indicators for further qualitative verification, not verdicts
+of inauthenticity - see docs/METHODOLOGY.md.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def run_text(cfg, store: Store):
         from lingua import LanguageDetectorBuilder
         detector = LanguageDetectorBuilder.from_all_languages().with_preloaded_language_models().build()
     except ImportError:
-        log.warning("Brak pakietu lingua-language-detector - uzywam tylko pola 'lang' z X.")
+        log.warning("lingua-language-detector not installed - using only the 'lang' field from X.")
     rows = []
     for t in store.iter("tweets"):
         if t.get("is_retweet"):
@@ -71,7 +71,7 @@ def run_text(cfg, store: Store):
             r["lang_detected"] = lg.iso_code_639_1.name.lower() if lg else None
         rows.append(r)
     p = _write(store, "text_features", rows)
-    log.info("Tekst: %d wpisow -> %s", len(rows), p)
+    log.info("Text: %d posts -> %s", len(rows), p)
 
 
 # ================================================================ CIB
@@ -79,7 +79,7 @@ def near_duplicates(cfg, store: Store):
     try:
         from datasketch import MinHash, MinHashLSH
     except ImportError:
-        raise SystemExit("Zainstaluj: pip install datasketch")
+        raise SystemExit("Install: pip install datasketch")
     a = cfg["analysis"]
     k = int(a["shingle"])
     lsh = MinHashLSH(threshold=float(a["neardup_threshold"]), num_perm=128)
@@ -193,14 +193,14 @@ def run_cib(cfg, store: Store):
             res[name] = n
             log.info("CIB %s: %d -> %s", name, n, p)
         except SystemExit as e:
-            log.warning("%s pominiete: %s", name, e)
-    lines = ["# Wskazniki skoordynowanych zachowan (CIB)", "", f"Wygenerowano: {now_iso()}", "",
-             "| Wskaznik | Liczba trafien | Plik |", "|---|---|---|"]
+            log.warning("%s skipped: %s", name, e)
+    lines = ["# Coordinated inauthentic behaviour (CIB) indicators", "", f"Generated: {now_iso()}", "",
+             "| Indicator | Hits | File |", "|---|---|---|"]
     for k, v in res.items():
         lines.append(f"| {k} | {v} | cib_{k}.jsonl |")
-    lines += ["", "Uwaga: wskazniki wymagaja weryfikacji jakosciowej. Wspolny czas publikacji, "
-              "identyczny tekst czy wspolna data zalozenia konta maja niewinne wyjasnienia "
-              "(harmonogramy redakcji, kampanie oficjalne, boty informacyjne)."]
+    lines += ["", "Note: indicators require qualitative verification. Shared posting times, "
+              "identical text or shared account creation dates have innocent explanations "
+              "(editorial schedules, official campaigns, news bots)."]
     (store.root / "cib_summary.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -210,7 +210,7 @@ def run_topics(cfg, store: Store):
         import numpy as np
         from sentence_transformers import SentenceTransformer
     except ImportError:
-        raise SystemExit("Zainstaluj: pip install sentence-transformers numpy")
+        raise SystemExit("Install: pip install sentence-transformers numpy")
     a = cfg["analysis"]
     docs, ids = [], []
     for t in store.iter("tweets"):
@@ -231,7 +231,7 @@ def run_topics(cfg, store: Store):
     try:
         from bertopic import BERTopic
     except ImportError:
-        log.warning("Brak bertopic - zapisano tylko embeddingi.")
+        log.warning("bertopic not installed - only embeddings were saved.")
         return
     tm = BERTopic(min_topic_size=int(a["min_topic_size"]), language="multilingual", calculate_probabilities=False)
     topics, _ = tm.fit_transform(docs, emb)
@@ -239,4 +239,4 @@ def run_topics(cfg, store: Store):
     info = tm.get_topic_info()
     info.to_csv(store.root / "topics_info.csv", index=False, encoding="utf-8-sig")
     tm.save(str(store.root / "bertopic_model"), serialization="safetensors", save_ctfidf=True)
-    log.info("Tematy: %d -> topics.jsonl, topics_info.csv", len(info) - 1)
+    log.info("Topics: %d -> topics.jsonl, topics_info.csv", len(info) - 1)

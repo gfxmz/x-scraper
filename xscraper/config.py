@@ -1,4 +1,4 @@
-"""Wczytywanie konfiguracji projektu (YAML) z wartosciami domyslnymi."""
+"""Loading the project configuration (YAML) with defaults."""
 from __future__ import annotations
 
 import copy
@@ -10,13 +10,13 @@ from pathlib import Path
 import yaml
 
 DEFAULTS: dict = {
-    "project": {"name": "projekt", "data_dir": None, "description": "", "researcher": ""},
+    "project": {"name": "project", "data_dir": None, "description": "", "researcher": ""},
     "backend": "twscrape",
     "accounts_db": "accounts.db",
     "proxy": None,
     "pacing": {
         "pause_min": 3.0, "pause_max": 9.0,
-        "active_hours": None,            # np. [7, 23] - poza tymi godzinami program czeka
+        "active_hours": None,            # e.g. [7, 23] - outside these hours the program waits
         "long_break_every": 40,
         "long_break_seconds": [120, 420],
         "max_consecutive_errors": 5,
@@ -27,7 +27,7 @@ DEFAULTS: dict = {
         "min_window_minutes": 60,
         "window_cap": 1000,
         "product": "Latest",
-        "settle_hours": 2,              # okna konczace sie pozniej niz teraz-settle nie sa zamykane
+        "settle_hours": 2,              # windows ending later than now-settle are not closed
     },
     "jobs": [],
     "context": {
@@ -69,7 +69,7 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 def to_dt(v, end: bool = False) -> datetime | None:
-    """Zamienia date/str z YAML na datetime UTC. None -> None (= teraz)."""
+    """Convert a YAML date/str to a UTC datetime. None -> None (= now)."""
     if v is None or v == "now":
         return None
     if isinstance(v, datetime):
@@ -95,7 +95,7 @@ def load(path: str | Path) -> dict:
     cfg["links"]["_lowcred_path"] = str((base / lc).resolve()) if lc else None
     names = [j.get("name") for j in cfg["jobs"]]
     if len(names) != len(set(names)) or None in names:
-        raise ValueError("Kazde zadanie (jobs) musi miec unikalne pole 'name'.")
+        raise ValueError("Every job must have a unique 'name' field.")
     return cfg
 
 

@@ -1,4 +1,4 @@
-"""Glowna logika zbierania: adaptacyjne okna, wiele strategii, kontekst, manifest."""
+"""Core collection logic: adaptive windows, multiple strategies, context, manifest."""
 from __future__ import annotations
 
 import asyncio
@@ -63,7 +63,7 @@ class Collector:
         return fetched, new
 
     async def guarded(self, coro_factory, label):
-        """Wykonuje operacje z obsluga bledow i licznikiem kolejnych porazek."""
+        """Run an operation with error handling and a consecutive-failure counter."""
         p = self.cfg["pacing"]
         try:
             res = await coro_factory()
@@ -73,10 +73,10 @@ class Collector:
             raise
         except Exception as e:
             self.errors += 1
-            log.exception("Blad (%s): %s", label, e)
+            log.exception("Error (%s): %s", label, e)
             self.manifest(event="error", label=label, error=repr(e)[:500])
             if self.errors >= p["max_consecutive_errors"]:
-                notify(self.cfg, "xscraper: przerwano", f"{self.errors} bledow z rzedu, ostatni: {e!r}"[:300])
+                notify(self.cfg, "x-scraper: aborted", f"{self.errors} consecutive errors, last: {e!r}"[:300])
                 raise
             await asyncio.sleep(p["error_backoff_seconds"] * self.errors)
             return None
@@ -93,14 +93,14 @@ class Collector:
         res = await self.guarded(
             lambda: self.consume(self.b.search(q, cap, sc["product"]), job, via, q, "search"), q)
         if res is None:
-            return  # blad - okno nie zamkniete, zostanie powtorzone przy nastepnym uruchomieniu
+            return  # error - window not closed, it will be retried on the next run
         fetched, new = res
         saturated = fetched >= cap
         can_split = (end - start) > timedelta(minutes=sc["min_window_minutes"]) * 2
         status = "split" if (saturated and can_split) else ("saturated" if saturated else "ok")
         self.manifest(event="window", job=job, via=via, query=q, window_start=start.isoformat(),
                       window_end=end.isoformat(), fetched=fetched, new=new, status=status)
-        log.info("[%s] %s..%s  pobrane=%d nowe=%d  %s  (korpus: %d)", job, start.strftime("%Y-%m-%d %H:%M"),
+        log.info("[%s] %s..%s  fetched=%d new=%d  %s  (corpus: %d)", job, start.strftime("%Y-%m-%d %H:%M"),
                  end.strftime("%Y-%m-%d %H:%M"), fetched, new, status, len(self.s.tweet_ids))
         await self.pacer.step()
         if status == "split":
@@ -117,7 +117,7 @@ class Collector:
         until = min(until, now)
         step = timedelta(hours=job.get("window_hours") or self.cfg["search"]["window_hours"])
         for via, base_q in job_queries(job):
-            log.info("Zadanie %s - strategia %s: %s", job["name"], via, base_q)
+            log.info("Job %s - strategy %s: %s", job["name"], via, base_q)
             cur = since
             while cur < until:
                 nxt = min(cur + step, until)
@@ -130,7 +130,7 @@ class Collector:
         strategies = job.get("strategies") or ["search", "timeline"]
         user = await self.guarded(lambda: self.b.user_by_login(login), f"profile @{login}")
         if not user:
-            log.error("Nie znaleziono konta @%s", login)
+            log.error("Account @%s not found", login)
             self.manifest(event="user_missing", job=job["name"], login=login)
             return
         self.s.add_user_obs(user_record(user), via="profile")
@@ -149,7 +149,7 @@ class Collector:
             if res:
                 self.manifest(event="timeline", job=job["name"], via=strat, login=login,
                               fetched=res[0], new=res[1], status="ok")
-                log.info("[%s] %s: pobrane=%d nowe=%d", job["name"], strat, *res)
+                log.info("[%s] %s: fetched=%d new=%d", job["name"], strat, *res)
                 self.s.mark_done(key)
             await self.pacer.step()
 
@@ -168,7 +168,7 @@ class Collector:
         seeds.sort(key=eng, reverse=True)
         if c["replies_for"] == "top":
             seeds = seeds[: int(c["replies_top_n"])]
-        log.info("[%s] kontekst dla %d wpisow", job["name"], len(seeds))
+        log.info("[%s] context for %d posts", job["name"], len(seeds))
         for t in seeds:
             tid = int(t["id"])
             if c["replies_for"] != "none" and (t.get("replyCount") or 0) > 0:
@@ -216,7 +216,7 @@ class Collector:
                     continue
                 if job.get("enabled") is False:
                     continue
-                log.info("=== Zadanie: %s (%s) ===", job["name"], job["type"])
+                log.info("=== Job: %s (%s) ===", job["name"], job["type"])
                 if job["type"] == "user":
                     await self.run_user(job)
                 else:
@@ -224,6 +224,6 @@ class Collector:
                 if context:
                     await self.run_context(job)
             self.manifest(event="run_end", corpus=len(self.s.tweet_ids))
-            log.info("Koniec. Korpus: %d wpisow", len(self.s.tweet_ids))
+            log.info("Done. Corpus: %d posts", len(self.s.tweet_ids))
         finally:
             self.s.close()

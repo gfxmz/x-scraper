@@ -1,4 +1,4 @@
-"""Rozbicie rekordu twscrape (Tweet.dict()) na tabele: tweets, users, edges, media, links."""
+"""Split a twscrape record (Tweet.dict()) into tables: tweets, users, edges, media, links."""
 from __future__ import annotations
 
 from urllib.parse import urlparse
@@ -33,7 +33,7 @@ def user_record(u: dict) -> dict:
 
 
 def split_tweet(t: dict) -> dict:
-    """Zwraca {'tweet', 'user', 'edges', 'media', 'links', 'embedded'}."""
+    """Return {'tweet', 'user', 'edges', 'media', 'links', 'embedded'}."""
     user = t.get("user") or {}
     uid = int(user["id"]) if user.get("id") is not None else None
     uname = user.get("username")
@@ -68,7 +68,7 @@ def split_tweet(t: dict) -> dict:
         edge("quote", qt.get("user") or {})
     if t.get("inReplyToUser"):
         edge("reply", t["inReplyToUser"])
-    if not isinstance(rt, dict):  # wzmianki z RT sa wzmiankami oryginalu
+    if not isinstance(rt, dict):  # mentions inside a RT belong to the original post
         for m in t.get("mentionedUsers") or []:
             edge("mention", m)
 

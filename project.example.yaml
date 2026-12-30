@@ -1,56 +1,56 @@
-# Przykladowa konfiguracja projektu xscraper. Skopiuj jako project.yaml i dostosuj.
+# Example x-scraper project configuration. Copy to project.yaml and adjust.
 project:
-  name: prezydent_2025
-  data_dir: data/prezydent_2025
-  description: "Komunikacja Prezydenta RP na X i reakcje na nia"
-  researcher: "imie nazwisko, afiliacja"
+  name: president_2025
+  data_dir: data/president_2025
+  description: "Communication of the President of Poland on X and reactions to it"
+  researcher: "name surname, affiliation"
 
 backend: twscrape
 accounts_db: accounts.db
-proxy: null                     # np. http://user:pass@host:port
+proxy: null                     # e.g. http://user:pass@host:port
 
 pacing:
   pause_min: 3
   pause_max: 9
-  active_hours: null            # np. [7, 23] - przerwa nocna
+  active_hours: null            # e.g. [7, 23] - night break
   long_break_every: 40
   long_break_seconds: [120, 420]
   max_consecutive_errors: 5
 
 search:
-  window_hours: 24              # okno startowe
-  min_window_minutes: 60        # najmniejsze okno po podzialach
-  window_cap: 1000              # gdy okno zwroci tyle wynikow -> dzielone na pol
+  window_hours: 24              # initial window
+  min_window_minutes: 60        # smallest window after splitting
+  window_cap: 1000              # a window returning this many results is split in half
   product: Latest
   settle_hours: 2
 
 jobs:
-  - name: prezydent_kprp
+  - name: president_official
     type: user
     login: prezydentpl
     since: 2025-08-06
-    until: null                 # null = do teraz (monitoring)
+    until: null                 # null = until now (monitoring)
     strategies: [search, timeline, timeline_replies]
     include_replies: true
-    window_hours: 168           # konto pisze malo - okna tygodniowe
+    window_hours: 168           # low-volume account - weekly windows
 
-  - name: nawrocki_prywatne
+  - name: nawrocki_personal
     type: user
     login: NawrockiKn
     since: 2025-08-06
     strategies: [search, timeline]
 
-  - name: hashtag_dezinformacja
+  - name: hashtag_disinformation
     type: hashtag
     tags: [dezinformacja]
-    variants: auto              # bez znakow diakrytycznych, transliteracja cyrylicy
-    related: [fakenews, propaganda]   # uzupelniaj po przejrzeniu wynikow 'snowball'
+    variants: auto              # without diacritics, Cyrillic transliteration
+    related: [fakenews, propaganda]   # extend after reviewing 'snowball' output
     lang: null
     since: 2026-12-01
     context:
-      replies_for: none         # dla hashtagow kontekst zwykle niepotrzebny
+      replies_for: none         # context is usually unnecessary for hashtags
 
-  - name: fraza_wojna_hybrydowa
+  - name: phrase_hybrid_war
     type: query
     query: '"wojna hybrydowa" OR "atak hybrydowy"'
     since: 2026-11-01
@@ -66,13 +66,13 @@ context:
   retweeters_limit: 200
 
 snapshots:
-  ages_hours: [24, 168, 720]    # liczone od momentu pobrania wpisu
+  ages_hours: [24, 168, 720]    # counted from the moment the post was collected
   max_per_run: 500
-  jobs: [prezydent_kprp, nawrocki_prywatne]
+  jobs: [president_official, nawrocki_personal]
 
 links:
   resolve: true
-  wayback: false                # true = archiwizacja w Wayback Machine (wolne)
+  wayback: false                # true = archive in the Wayback Machine (slow)
   lowcred_list: lists/lowcred_domains.txt
 
 media:
@@ -93,9 +93,9 @@ analysis:
   min_topic_size: 15
 
 privacy:
-  public_accounts: [prezydentpl, NawrockiKn]   # nie podlegaja pseudonimizacji
+  public_accounts: [prezydentpl, NawrockiKn]   # exempt from pseudonymisation
   salt_env: XC_SALT
   raw_retention_days: 365
 
 notify:
-  webhook: null                 # np. https://ntfy.sh/moj-tajny-temat
+  webhook: null                 # e.g. https://ntfy.sh/my-secret-topic

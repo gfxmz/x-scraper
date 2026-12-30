@@ -1,15 +1,15 @@
-"""Magazyn danych oparty wylacznie na plikach JSONL (append-only).
+"""Data store based exclusively on append-only JSONL files.
 
-Uklad katalogu projektu:
-  tweets.jsonl       - unikalne wpisy (jeden rekord na ID)
-  provenance.jsonl   - kazde trafienie wpisu: (id, job, via, query) - do raportu pokrycia
-  users.jsonl        - obserwacje kont w czasie (max 1 na konto na dzien)
-  edges.jsonl        - relacje: reply / quote / retweet / mention
+Project directory layout:
+  tweets.jsonl       - unique posts (one record per ID)
+  provenance.jsonl   - every hit of a post: (id, job, via, query) - for the coverage report
+  users.jsonl        - account observations over time (max 1 per account per day)
+  edges.jsonl        - relations: reply / quote / retweet / mention
   media.jsonl, links.jsonl
-  manifest.jsonl     - dziennik zapytan i okien (metodologia)
-  snapshots.jsonl    - ponowne odczyty wpisow po 24h/7d/30d
-  raw/YYYY-MM-DD.jsonl.gz - surowe odpowiedzi X
-  state.json         - stan wznawiania
+  manifest.jsonl     - log of queries and windows (methodology)
+  snapshots.jsonl    - re-reads of posts after 24h/7d/30d
+  raw/YYYY-MM-DD.jsonl.gz - raw X responses
+  state.json         - resume state
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def iter_jsonl(path: Path) -> Iterator[dict]:
             try:
                 yield json.loads(line)
             except json.JSONDecodeError:
-                continue  # urwana ostatnia linia po twardym przerwaniu
+                continue  # truncated last line after a hard interruption
 
 
 class Store:

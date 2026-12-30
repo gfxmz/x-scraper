@@ -1,4 +1,4 @@
-"""Interfejs wiersza polecen: python -m xscraper <komenda> -c projekt.yaml"""
+"""Command-line interface: python -m xscraper <command> -c project.yaml"""
 from __future__ import annotations
 
 import argparse
@@ -29,7 +29,7 @@ def setup_logging(root: Path, verbose: bool):
 
 
 class Lock:
-    """Zapobiega rownoleglym uruchomieniom (np. z Harmonogramu zadan)."""
+    """Prevents concurrent runs (e.g. from Task Scheduler / cron)."""
 
     def __init__(self, root: Path):
         self.p = root / ".lock"
@@ -39,9 +39,9 @@ class Lock:
             try:
                 pid = int(self.p.read_text())
                 os.kill(pid, 0)
-                raise SystemExit(f"Inny proces xscraper (PID {pid}) pracuje na tym projekcie.")
+                raise SystemExit(f"Another x-scraper process (PID {pid}) is working on this project.")
             except (OSError, ValueError):
-                pass  # martwy proces - przejmujemy blokade
+                pass  # dead process - take over the lock
         self.p.write_text(str(os.getpid()))
         return self
 
@@ -50,44 +50,44 @@ class Lock:
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="xscraper", description="Badawcze zbieranie danych z X do plikow JSONL")
+    p = argparse.ArgumentParser(prog="x-scraper", description="Research-grade X data collection to JSONL files")
     p.add_argument("-c", "--config", default="project.yaml")
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("add-account", help="dodaj konto X z ciasteczek")
+    a = sub.add_parser("add-account", help="add an X account from cookies")
     a.add_argument("--username", required=True)
     a.add_argument("--cookies", required=True, help='"auth_token=...; ct0=..."')
     a.add_argument("--proxy")
-    sub.add_parser("health", help="stan kont")
+    sub.add_parser("health", help="account pool status")
 
-    r = sub.add_parser("run", help="uruchom zadania z YAML")
-    r.add_argument("--job", action="append", help="tylko wybrane zadania (mozna powtorzyc)")
-    r.add_argument("--no-context", action="store_true", help="pomin odpowiedzi/cytaty/retweetujacych")
+    r = sub.add_parser("run", help="run the jobs defined in YAML")
+    r.add_argument("--job", action="append", help="only selected jobs (repeatable)")
+    r.add_argument("--no-context", action="store_true", help="skip replies/quotes/retweeters")
 
-    sub.add_parser("snapshot", help="ponowne odczyty wpisow (24h/7d/30d)")
-    sub.add_parser("links", help="rozwijanie skroconych linkow, domeny, lista niskiej wiarygodnosci, Wayback")
-    sub.add_parser("media", help="pobieranie obrazow + perceptual hash + klastry powtorzen")
-    n = sub.add_parser("notes", help="dolacz Community Notes z publicznego zrzutu TSV")
+    sub.add_parser("snapshot", help="re-read posts (24h/7d/30d)")
+    sub.add_parser("links", help="expand short links, domains, low-credibility list, Wayback")
+    sub.add_parser("media", help="download images + perceptual hash + repetition clusters")
+    n = sub.add_parser("notes", help="join Community Notes from the public TSV dump")
     n.add_argument("notes_tsv")
     n.add_argument("--status-tsv")
 
-    an = sub.add_parser("analyze", help="analizy: text | cib | topics | all")
+    an = sub.add_parser("analyze", help="analyses: text | cib | topics | all")
     an.add_argument("what", choices=["text", "cib", "topics", "all"])
-    nw = sub.add_parser("network", help="eksport sieci GEXF/GraphML")
+    nw = sub.add_parser("network", help="export networks to GEXF/GraphML")
     nw.add_argument("--pseudonymize", action="store_true")
-    sub.add_parser("coverage", help="raport pokrycia i wykres luk")
-    sub.add_parser("snowball", help="propozycje powiazanych hashtagow")
+    sub.add_parser("coverage", help="coverage report and gap chart")
+    sub.add_parser("snowball", help="suggest related hashtags")
 
-    e = sub.add_parser("export", help="eksport CSV i wcietego JSON")
+    e = sub.add_parser("export", help="export CSV and indented JSON")
     e.add_argument("--pseudonymize", action="store_true")
     e.add_argument("--format", default="csv,json")
-    sub.add_parser("dehydrate", help="lista ID do udostepnienia")
-    f = sub.add_parser("freeze", help="zamrozenie wersji zbioru z sumami SHA-256")
+    sub.add_parser("dehydrate", help="list of IDs for sharing")
+    f = sub.add_parser("freeze", help="freeze a dataset version with SHA-256 checksums")
     f.add_argument("--label")
-    pr = sub.add_parser("purge-raw", help="usun surowe odpowiedzi starsze niz retencja")
+    pr = sub.add_parser("purge-raw", help="delete raw responses older than the retention period")
     pr.add_argument("--days", type=int)
-    sub.add_parser("config", help="pokaz efektywna konfiguracje")
+    sub.add_parser("config", help="show the effective configuration")
 
     args = p.parse_args(argv)
     cfg = C.load(args.config)
@@ -102,7 +102,7 @@ def main(argv=None):
         api = API(cfg["_accounts_db"])
         asyncio.run(api.pool.add_account(args.username, "x", "x@example.com", "x",
                                          cookies=args.cookies, proxy=args.proxy or cfg.get("proxy")))
-        return print(f"Dodano konto {args.username}.")
+        return print(f"Account {args.username} added.")
 
     if args.cmd == "health":
         from .backends import make_backend

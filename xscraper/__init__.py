@@ -1,6 +1,6 @@
-"""xscraper - narzedzie badawcze do budowy odtwarzalnych korpusow z X (Twitter).
+"""xscraper - research toolkit for building reproducible X (Twitter) corpora.
 
-Wszystkie dane zapisywane sa w plikach JSONL (append-only), surowe odpowiedzi
-w JSONL.gz. Zob. README.md i docs/METODOLOGIA.md.
+All data is stored in append-only JSONL files; raw responses in JSONL.gz.
+See README.md and docs/METHODOLOGY.md.
 """
 __version__ = "1.0.0"

@@ -1,4 +1,4 @@
-"""Wzbogacanie: snapshoty (zanikanie tresci), linki, media (pHash), Community Notes."""
+"""Enrichment: snapshots (content decay), links, media (pHash), Community Notes."""
 from __future__ import annotations
 
 import asyncio
@@ -53,9 +53,9 @@ async def run_snapshots(cfg: dict, backend, store: Store):
         for a in ages:
             if (tid, a) not in done and now >= base + timedelta(hours=a):
                 due.append((tid, a))
-                break  # jeden zalegly snapshot na wpis na uruchomienie
+                break  # one overdue snapshot per post per run
     due = due[: int(sc["max_per_run"])]
-    log.info("Snapshoty do wykonania: %d", len(due))
+    log.info("Snapshots due: %d", len(due))
     pacer = Pacer(cfg)
     users_checked: dict[int, str] = {}
     due_ids = {tid for tid, _ in due}
@@ -121,7 +121,7 @@ def wayback_save(url: str, timeout: int = 60) -> str | None:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.geturl()
     except Exception as e:
-        log.debug("Wayback nieudany dla %s: %s", url, e)
+        log.debug("Wayback failed for %s: %s", url, e)
         return None
 
 
@@ -149,7 +149,7 @@ def run_links(cfg: dict, store: Store):
         store.append("links_resolved", rec)
         n += 1
     store.close()
-    log.info("Rozwiazano %d nowych linkow -> %s", n, out)
+    log.info("Resolved %d new links -> %s", n, out)
 
 
 # ================================================================ media
@@ -158,7 +158,7 @@ def run_media(cfg: dict, store: Store):
         import imagehash
         from PIL import Image
     except ImportError:
-        raise SystemExit("Zainstaluj: pip install pillow imagehash")
+        raise SystemExit("Install: pip install pillow imagehash")
     mc = cfg["media"]
     folder = store.root / "media_files"
     folder.mkdir(exist_ok=True)
@@ -184,7 +184,7 @@ def run_media(cfg: dict, store: Store):
             rec["error"] = repr(e)[:200]
         store.append("media_hashes", rec)
     store.close()
-    # klastry wizualnie podobnych obrazow
+    # clusters of visually similar images
     import imagehash
     recs = [r for r in store.iter("media_hashes") if r.get("phash")]
     hashes = [imagehash.hex_to_hash(r["phash"]) for r in recs]
@@ -207,13 +207,13 @@ def run_media(cfg: dict, store: Store):
     clusters.sort(key=lambda c: -c["size"])
     p = store.path("media_clusters")
     p.write_text("".join(__import__("json").dumps(c) + "\n" for c in clusters), encoding="utf-8")
-    log.info("Obrazy: %d z hashem, %d klastrow powtorzen -> %s", len(recs), len(clusters), p)
+    log.info("Images: %d hashed, %d repetition clusters -> %s", len(recs), len(clusters), p)
 
 
 # ================================================================ Community Notes
 def run_notes(store: Store, notes_tsv: str, status_tsv: str | None = None):
-    """Laczy publiczne dane Community Notes (pobierane recznie z
-    https://x.com/i/communitynotes/download-data) z wpisami korpusu."""
+    """Join public Community Notes data (downloaded manually from
+    https://x.com/i/communitynotes/download-data) with corpus posts."""
     ids = store.tweet_ids
     status = {}
     if status_tsv:
@@ -234,4 +234,4 @@ def run_notes(store: Store, notes_tsv: str, status_tsv: str | None = None):
                     "current_status": status.get(r.get("noteId"))})
                 n += 1
     store.close()
-    log.info("Dopasowano %d notatek Community Notes", n)
+    log.info("Matched %d Community Notes", n)
