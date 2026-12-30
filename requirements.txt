@@ -1,0 +1,17 @@
+# rdzen
+twscrape>=0.21
+pyyaml>=6
+# raporty i sieci
+matplotlib>=3.8
+networkx>=3.2
+# wzbogacanie (opcjonalne)
+pillow>=10
+imagehash>=4.3
+# analiza (opcjonalne)
+lingua-language-detector>=2.0
+datasketch>=1.6
+numpy>=1.26
+sentence-transformers>=3.0
+bertopic>=0.16
+# testy
+pytest>=8

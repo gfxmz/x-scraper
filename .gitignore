@@ -1,0 +1,25 @@
+# Dane badawcze i sekrety - NIGDY do repozytorium
+data/
+accounts.db
+accounts.db-*
+*.db
+project.yaml
+.env
+*.tsv
+tests/fixtures/*.jsonl.gz
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# System / edytory
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

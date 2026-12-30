@@ -1,0 +1,101 @@
+# Przykladowa konfiguracja projektu xscraper. Skopiuj jako project.yaml i dostosuj.
+project:
+  name: prezydent_2025
+  data_dir: data/prezydent_2025
+  description: "Komunikacja Prezydenta RP na X i reakcje na nia"
+  researcher: "imie nazwisko, afiliacja"
+
+backend: twscrape
+accounts_db: accounts.db
+proxy: null                     # np. http://user:pass@host:port
+
+pacing:
+  pause_min: 3
+  pause_max: 9
+  active_hours: null            # np. [7, 23] - przerwa nocna
+  long_break_every: 40
+  long_break_seconds: [120, 420]
+  max_consecutive_errors: 5
+
+search:
+  window_hours: 24              # okno startowe
+  min_window_minutes: 60        # najmniejsze okno po podzialach
+  window_cap: 1000              # gdy okno zwroci tyle wynikow -> dzielone na pol
+  product: Latest
+  settle_hours: 2
+
+jobs:
+  - name: prezydent_kprp
+    type: user
+    login: prezydentpl
+    since: 2025-08-06
+    until: null                 # null = do teraz (monitoring)
+    strategies: [search, timeline, timeline_replies]
+    include_replies: true
+    window_hours: 168           # konto pisze malo - okna tygodniowe
+
+  - name: nawrocki_prywatne
+    type: user
+    login: NawrockiKn
+    since: 2025-08-06
+    strategies: [search, timeline]
+
+  - name: hashtag_dezinformacja
+    type: hashtag
+    tags: [dezinformacja]
+    variants: auto              # bez znakow diakrytycznych, transliteracja cyrylicy
+    related: [fakenews, propaganda]   # uzupelniaj po przejrzeniu wynikow 'snowball'
+    lang: null
+    since: 2026-12-01
+    context:
+      replies_for: none         # dla hashtagow kontekst zwykle niepotrzebny
+
+  - name: fraza_wojna_hybrydowa
+    type: query
+    query: '"wojna hybrydowa" OR "atak hybrydowy"'
+    since: 2026-11-01
+    enabled: true
+
+context:
+  replies_for: top              # none | top | all
+  replies_top_n: 50
+  replies_limit: 300
+  quotes: true
+  quotes_limit: 300
+  retweeters: false
+  retweeters_limit: 200
+
+snapshots:
+  ages_hours: [24, 168, 720]    # liczone od momentu pobrania wpisu
+  max_per_run: 500
+  jobs: [prezydent_kprp, nawrocki_prywatne]
+
+links:
+  resolve: true
+  wayback: false                # true = archiwizacja w Wayback Machine (wolne)
+  lowcred_list: lists/lowcred_domains.txt
+
+media:
+  download: false
+  types: [photo, video_thumb]
+  phash_distance: 6
+
+analysis:
+  neardup_threshold: 0.8
+  neardup_min_accounts: 3
+  coretweet_seconds: 60
+  coretweet_min_count: 3
+  sync_bucket_seconds: 60
+  sync_min_posts: 20
+  sync_threshold: 0.5
+  creation_min_accounts: 5
+  embedding_model: intfloat/multilingual-e5-base
+  min_topic_size: 15
+
+privacy:
+  public_accounts: [prezydentpl, NawrockiKn]   # nie podlegaja pseudonimizacji
+  salt_env: XC_SALT
+  raw_retention_days: 365
+
+notify:
+  webhook: null                 # np. https://ntfy.sh/moj-tajny-temat

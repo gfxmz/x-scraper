@@ -1,0 +1,6 @@
+# Lista domen o niskiej wiarygodnosci - jedna domena na linie (opcjonalnie: domena,zrodlo_klasyfikacji)
+# Uzupelnij z udokumentowanego zrodla, np. EUvsDisinfo, listy NewsGuard (licencja), Iffy Index,
+# Demagog / Stowarzyszenie Demagog, raporty NASK. Podaj zrodlo w metodologii.
+# przyklad:
+# rt.com,EU sanctions 2022
+# sputnikglobe.com,EU sanctions 2022
